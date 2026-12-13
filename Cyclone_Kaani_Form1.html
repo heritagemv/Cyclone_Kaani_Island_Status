@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cyclone Kaani – Island Status Report</title>
+<style>
+:root{--navy:#174b5b;--blue:#eaf2f6;--line:#c8d5db;--ink:#20343c;--muted:#5c7078;--danger:#a32626}
+*{box-sizing:border-box}body{margin:0;background:#f3f6f8;color:var(--ink);font:16px/1.45 Arial,sans-serif}
+header{background:var(--navy);color:white;padding:25px max(18px,calc((100% - 960px)/2))}
+header small{letter-spacing:.08em;font-weight:bold}header h1{margin:7px 0;font-size:27px}header p{margin:0;color:#e1edf1}
+main{max-width:960px;margin:24px auto;padding:0 16px 40px}.panel,.site{background:white;border:1px solid var(--line);border-radius:10px;padding:20px;margin-bottom:18px}
+h2{font-size:19px;color:var(--navy);margin:0 0 15px}h3{font-size:17px;margin:0;color:var(--navy)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+label{display:block;font-weight:600;font-size:14px;margin-bottom:6px}
+input,select,textarea{width:100%;padding:10px 11px;border:1px solid #aebfc6;border-radius:6px;font:inherit;background:white;color:var(--ink)}
+textarea{min-height:82px;resize:vertical}
+.field{min-width:0}.wide{grid-column:1/-1}.hint{font-size:12px;color:var(--muted);margin-top:5px}
+.site-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+button{border:0;border-radius:7px;padding:11px 16px;font-weight:700;font-size:14px;cursor:pointer}
+.primary{background:var(--navy);color:white}.secondary{background:#e5eef2;color:var(--navy)}.remove{background:#fbeaea;color:var(--danger);padding:8px 11px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+#status{display:none;padding:13px;border-radius:7px;margin-top:16px;white-space:pre-wrap}
+#status.ok{display:block;background:#e7f5eb;color:#145b2c}#status.err{display:block;background:#fff0f0;color:#8b2020}
+.required{color:var(--danger)}.photo-list{font-size:13px;color:var(--muted);margin-top:7px}
+footer{font-size:12px;color:var(--muted);text-align:center;margin:25px 0}
+@media(max-width:640px){.grid{grid-template-columns:1fr}.wide{grid-column:auto}.panel,.site{padding:15px}header h1{font-size:23px}}
+</style>
+</head>
+<body>
+<header>
+  <small>CYCLONE KAANI · QUICK DAMAGE ASSESSMENT</small>
+  <h1>FORM 1 – Island status report</h1>
+  <p>Complete one site entry for each site checked and submit the report to the National Centre.</p>
+</header>
+<main>
+<form id="reportForm">
+  <section class="panel">
+    <h2>List details – complete once for each list</h2>
+    <div class="grid">
+      <div class="field"><label for="preparedBy">Prepared by (name and position) <span class="required">*</span></label><input id="preparedBy" required></div>
+      <div class="field"><label for="telephone">Telephone <span class="required">*</span></label><input id="telephone" type="tel" required></div>
+      <div class="field"><label for="preparedAt">Date and time prepared <span class="required">*</span></label><input id="preparedAt" type="datetime-local" required></div>
+      <div class="field"><label for="checkedBy">Checked by (name and position)</label><input id="checkedBy"></div>
+    </div>
+  </section>
+
+  <div id="sites"></div>
+  <div class="actions">
+    <button type="button" class="secondary" id="addSite">＋ Add another site</button>
+    <button type="submit" class="primary" id="submitBtn">Submit Report</button>
+  </div>
+  <div id="status" role="status" aria-live="polite"></div>
+</form>
+<footer>Form 1 · Island Status Report · Cyclone Kaani</footer>
+</main>
+
+<template id="siteTemplate">
+<section class="site">
+  <div class="site-head"><h3 class="site-title">Site entry</h3><button type="button" class="remove">Remove site</button></div>
+  <div class="grid">
+    <div class="field"><label>Site list number and name <span class="required">*</span></label><input name="siteName" required placeholder="e.g. 1, Malé Friday Mosque"></div>
+    <div class="field"><label>Island and atoll <span class="required">*</span></label><input name="islandAtoll" required placeholder="e.g. Malé, Kaafu"></div>
+    <div class="field"><label>Reached?</label><select name="reached"><option value="">Select</option><option>Yes</option><option>No</option><option>Partly</option></select></div>
+    <div class="field"><label>Safe to enter?</label><select name="safeToEnter"><option value="">Select</option><option>Yes</option><option>No</option><option>Wait for engineer</option></select></div>
+    <div class="field"><label>Damage grade (0 to 3)</label><select name="damageGrade"><option value="">Select grade</option><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></div>
+    <div class="field"><label>Reported by and telephone</label><input name="reportedBy" placeholder="Name and contact number"></div>
+    <div class="field wide"><label>Urgent protection needed</label><textarea name="urgentProtection" placeholder="Describe immediate protection requirements"></textarea></div>
+    <div class="field wide"><label>Photographs</label><input name="photos" type="file" accept="image/*" multiple><div class="hint">Select all photographs for this site.</div><div class="photo-list"></div></div>
+  </div>
+</section>
+</template>
+
+<script>
+/*
+  Configure POWER_AUTOMATE_URL with the HTTP POST URL of your Power Automate flow.
+  Do not publish this page with an empty URL. Treat the flow URL as a secret.
+*/
+const POWER_AUTOMATE_URL = "https://default273c8bd49ad24ff6a8e423b0723952.ee.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/26/workflows/54547212c9404702a6576af2a72ab794/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=xcHusJPmMxfJApyll-VMdPntG5B01YfhbO7U1p9klJI";
+const sitesEl = document.getElementById("sites");
+const template = document.getElementById("siteTemplate");
+const statusEl = document.getElementById("status");
+const submitBtn = document.getElementById("submitBtn");
+
+function addSite(){
+  const node = template.content.cloneNode(true);
+  const section = node.querySelector(".site");
+  section.querySelector(".remove").addEventListener("click",()=>{section.remove();renumberSites();});
+  section.querySelector('input[name="photos"]').addEventListener("change", e=>{
+    const files=[...e.target.files];
+    section.querySelector(".photo-list").textContent = files.length ? files.length+" photo(s) selected: "+files.map(f=>f.name).join(", ") : "";
+  });
+  sitesEl.appendChild(node); renumberSites();
+}
+function renumberSites(){
+  [...sitesEl.querySelectorAll(".site")].forEach((s,i)=>s.querySelector(".site-title").textContent="Entry record #"+(i+1));
+}
+function fileToBase64(file){
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(String(reader.result).split(",")[1]);
+    reader.onerror=()=>reject(new Error("Could not read "+file.name));
+    reader.readAsDataURL(file);
+  });
+}
+function value(section,name){return section.querySelector(`[name="${name}"]`).value.trim();}
+function safeFilename(s){return s.normalize("NFKD").replace(/[^\w.-]+/g,"-").replace(/^-+|-+$/g,"").slice(0,90)||"Site";}
+async function collectSite(section,index){
+  const siteName=value(section,"siteName");
+  const files=[...section.querySelector('[name="photos"]').files];
+  const photos=[];
+  for(let i=0;i<files.length;i++){
+    const f=files[i];
+    photos.push({
+      sequence:i+1,
+      originalName:f.name,
+      fileName:`${safeFilename(siteName)}_${String(i+1).padStart(3,"0")}.${(f.name.split(".").pop()||"jpg").replace(/[^a-zA-Z0-9]/g,"")}`,
+      contentType:f.type||"application/octet-stream",
+      contentBase64:await fileToBase64(f)
+    });
+  }
+  return {
+    entryNumber:index+1,
+    siteName,
+    islandAtoll:value(section,"islandAtoll"),
+    reached:value(section,"reached"),
+    safeToEnter:value(section,"safeToEnter"),
+    damageGrade:value(section,"damageGrade"),
+    urgentProtection:value(section,"urgentProtection"),
+    photographsCount:photos.length,
+    reportedBy:value(section,"reportedBy"),
+    photos
+  };
+}
+document.getElementById("addSite").addEventListener("click",addSite);
+document.getElementById("reportForm").addEventListener("submit",async e=>{
+  e.preventDefault(); statusEl.className=""; statusEl.style.display="none";
+  if(!sitesEl.querySelector(".site")){showStatus("Add at least one site entry.","err");return;}
+  if(POWER_AUTOMATE_URL.includes("PASTE_YOUR_")){showStatus("OneDrive connection is not configured yet. Add your Power Automate HTTP POST URL in this HTML file before submitting.","err");return;}
+  submitBtn.disabled=true;submitBtn.textContent="Submitting…";
+  try{
+    const sections=[...sitesEl.querySelectorAll(".site")];
+    const siteRecords=[];
+    for(let i=0;i<sections.length;i++) siteRecords.push(await collectSite(sections[i],i));
+    const payload={
+      formName:"Cyclone Kaani – Form 1 Island Status Report",
+      submittedAt:new Date().toISOString(),
+      listDetails:{
+        preparedBy:document.getElementById("preparedBy").value.trim(),
+        telephone:document.getElementById("telephone").value.trim(),
+        preparedAt:document.getElementById("preparedAt").value,
+        checkedBy:document.getElementById("checkedBy").value.trim()
+      },
+      sites:siteRecords
+    };
+    const response=await fetch(POWER_AUTOMATE_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+    if(!response.ok) throw new Error("The service returned HTTP "+response.status+". Check the Power Automate flow run history.");
+    showStatus("Report submitted successfully. Accepted "+siteRecords.length+" site record(s).","ok");
+    document.getElementById("reportForm").reset();sitesEl.innerHTML="";addSite();
+  }catch(err){showStatus("Submission failed: "+err.message+"\nYour entered information remains on this page. Please try again or contact the administrator.","err");}
+  finally{submitBtn.disabled=false;submitBtn.textContent="Submit report to OneDrive";}
+});
+function showStatus(message,type){statusEl.textContent=message;statusEl.className=type;statusEl.style.display="block";statusEl.scrollIntoView({behavior:"smooth",block:"center"});}
+addSite();
+document.getElementById("preparedAt").value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16);
+</script>
+</body>
+</html>
